@@ -26,7 +26,7 @@ This kind of operation is the inner loop of quantised neural-network kernels. Th
 | `uio[7]` | VALID | out | High when a result is ready |
 | `uo[7:0]` | RESULT_BYTE | out | Selected result byte |
 
-Bytes are loaded in the order a0, a1, a2, a3, b0, b1, b2, b3. LOAD passes through a 2-flop synchroniser, so keep `ui_in` steady for about 3 clocks while LOAD is high. One clock after the 8th byte, the result is registered and VALID goes high. The first byte of the next sequence clears VALID. `rst_n` low clears the byte counter, VALID and the result.
+Bytes are loaded in the order a0, a1, a2, a3, b0, b1, b2, b3. LOAD passes through a 2-flop synchroniser, so keep `ui_in` steady for about 3 clocks while LOAD is high. As each b byte arrives it is multiplied by the matching a byte and accumulated. One clock after the 8th byte, VALID goes high. The first byte of the next sequence clears VALID. The result is only meaningful while VALID is high. `rst_n` low clears the byte counter, VALID and the result.
 
 Design clock: 10 MHz (`clock_hz` in `info.yaml`). It was chosen as a modest rate for a byte-serial interface driven by a microcontroller or the demo board. Timing at that rate is checked by the Tiny Tapeout GDS flow, not by a separate local analysis.
 
@@ -34,8 +34,10 @@ A full worked example (8 bytes in, 4 bytes out) is in [docs/info.md](docs/info.m
 
 ## Source files
 
-- `src/dot4.v`: combinational datapath (four signed 8x8 multipliers and an adder tree).
-- `src/project.v`: Tiny Tapeout wrapper (byte loader, result register, byte select).
+- `src/dot4.v`: multiply-accumulate step (one signed 8x8 multiplier and an 18-bit adder).
+- `src/project.v`: Tiny Tapeout wrapper (byte loader, a-operand registers, accumulator, byte select).
+
+Implementation note: the first version used four parallel multipliers and an adder tree. The Tiny Tapeout GDS flow reported 157% placement utilisation for one 1x1 tile, so the design now computes one lane product per b byte with a single multiplier. The pin interface, load order and result timing are unchanged.
 - `test/`: cocotb testbench and Python golden model.
 
 ## How to test

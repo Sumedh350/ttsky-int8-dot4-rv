@@ -21,7 +21,9 @@ Because the Tiny Tapeout interface has only 8 data input pins, the 64 operand bi
 
 - `ui_in[7:0]` is the data byte.
 - `uio_in[0]` is the LOAD strobe. It passes through a 2-flop synchroniser, and each rising edge captures `ui_in` as the next operand byte. A 3-bit counter selects the byte. The load order is a0, a1, a2, a3, b0, b1, b2, b3.
-- One clock after the 8th byte is captured, the combinational datapath (four signed 8x8 multipliers and an adder tree) is sampled into a 32-bit result register, and `uio_out[7]` (VALID) goes high.
+- The four a bytes are stored. To fit one tile, the datapath uses a single signed 8x8 multiplier and an 18-bit accumulator. As each b byte is captured, it is multiplied by the matching a byte and added to the accumulator (b0 starts a new sum). After b3, the accumulator holds the full DOT4 result, sign-extended to 32 bits.
+- One clock after the 8th byte is captured, `uio_out[7]` (VALID) goes high.
+- The result is only meaningful while VALID is high. During the b loads of the next sequence the accumulator, and so `uo_out`, changes.
 - The first byte of a new sequence clears VALID. The counter wraps after 8 bytes.
 - `uio_in[2:1]` selects which result byte appears on `uo_out[7:0]` (0 = bits 7:0, 1 = bits 15:8, 2 = bits 23:16, 3 = bits 31:24, little-endian).
 - `rst_n` low clears the byte counter, VALID and the result register.
