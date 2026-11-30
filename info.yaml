@@ -1,7 +1,7 @@
 # Tiny Tapeout project information
 project:
   title:        "DOT4: A Custom INT8 Dot-Product Instruction for RISC-V Edge-AI"      # Project title
-  author:       ""      # Your name
+  author:       "Sumedh K, Preetham V, Shylashree N, RV College of Engineering"
   discord:      ""      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
   description:  "INT8 4-lane signed dot-product datapath (a0*b0+a1*b1+a2*b2+a3*b3) loaded over an 8-bit bus, 32-bit result"      # One line description of what your project does
   language:     "Verilog" # other examples include SystemVerilog, Amaranth, VHDL, etc

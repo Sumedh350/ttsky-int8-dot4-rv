@@ -1,42 +1,68 @@
 ![](../../workflows/gds/badge.svg) ![](../../workflows/docs/badge.svg) ![](../../workflows/test/badge.svg) ![](../../workflows/fpga/badge.svg)
 
-# Tiny Tapeout Verilog Project Template
+# DOT4: A Custom INT8 Dot-Product Instruction for RISC-V Edge-AI, Implemented for Tiny Tapeout (SKY130)
 
-- [Read the documentation for project](docs/info.md)
+Authors: Sumedh K, Preetham V, Shylashree N, RV College of Engineering.
+Shuttle: Tiny Tapeout TTSKY26e (SKY130), 1x1 tile. Top module: `tt_um_Sumedh350_dot4`.
 
-## What is Tiny Tapeout?
+## What DOT4 is
 
-Tiny Tapeout is an educational project that aims to make it easier and cheaper than ever to get your digital and analog designs manufactured on a real chip.
+DOT4 computes a 4-lane signed INT8 dot product:
 
-To learn more and get started, visit https://tinytapeout.com.
+`rd = a0*b0 + a1*b1 + a2*b2 + a3*b3`
 
-## Set up your Verilog project
+where `rs1 = {a3,a2,a1,a0}` and `rs2 = {b3,b2,b1,b0}` each pack four signed 8-bit values into 32 bits. The result is a signed 32-bit value. The largest possible magnitude is 4 x 128 x 128 = 65536, so it never overflows.
 
-1. Add your Verilog files to the `src` folder.
-2. Edit the [info.yaml](info.yaml) and update information about your project, paying special attention to the `source_files` and `top_module` properties. If you are upgrading an existing Tiny Tapeout project, check out our [online info.yaml migration tool](https://tinytapeout.github.io/tt-yaml-upgrade-tool/).
-3. Edit [docs/info.md](docs/info.md) and add a description of your project.
-4. Adapt the testbench to your design. See [test/README.md](test/README.md) for more information.
+This kind of operation is the inner loop of quantised neural-network kernels. The intended RISC-V encoding is an R-type instruction in the custom-0 opcode space (`0001011`). That encoding is documentation only: this chip holds only the DOT4 datapath, with no RISC-V core. The host core and C kernels are a separate simulation study and are not in this repository.
 
-The GitHub action will automatically build the ASIC files using [LibreLane](https://www.zerotoasiccourse.com/terminology/librelane/).
+## Pin interface
 
-## Enable GitHub actions to build the results page
+| Pin | Name | Direction | Function |
+|-----|------|-----------|----------|
+| `ui[7:0]` | DATA_IN | in | Operand byte |
+| `uio[0]` | LOAD | in | Rising edge captures `ui_in` as the next operand byte |
+| `uio[2:1]` | BYTE_SEL | in | Result byte select (0 = bits 7:0 ... 3 = bits 31:24) |
+| `uio[6:3]` | - | in | Unused |
+| `uio[7]` | VALID | out | High when a result is ready |
+| `uo[7:0]` | RESULT_BYTE | out | Selected result byte |
 
-- [Enabling GitHub Pages](https://tinytapeout.com/faq/#my-github-action-is-failing-on-the-pages-part)
+Bytes are loaded in the order a0, a1, a2, a3, b0, b1, b2, b3. LOAD passes through a 2-flop synchroniser, so keep `ui_in` steady for about 3 clocks while LOAD is high. One clock after the 8th byte, the result is registered and VALID goes high. The first byte of the next sequence clears VALID. `rst_n` low clears the byte counter, VALID and the result.
 
-## Resources
+Design clock: 10 MHz (`clock_hz` in `info.yaml`). It was chosen as a modest rate for a byte-serial interface driven by a microcontroller or the demo board. Timing at that rate is checked by the Tiny Tapeout GDS flow, not by a separate local analysis.
 
-- [FAQ](https://tinytapeout.com/faq/)
-- [Digital design lessons](https://tinytapeout.com/digital_design/)
-- [Learn how semiconductors work](https://tinytapeout.com/siliwiz/)
-- [Join the community](https://tinytapeout.com/discord)
-- [Build your design locally](https://www.tinytapeout.com/guides/local-hardening/)
+A full worked example (8 bytes in, 4 bytes out) is in [docs/info.md](docs/info.md).
 
-## What next?
+## Source files
 
-- [Submit your design to the next shuttle](https://app.tinytapeout.com/).
-- Edit [this README](README.md) and explain your design, how it works, and how to test it.
-- Share your project on your social network of choice:
-  - LinkedIn [#tinytapeout](https://www.linkedin.com/search/results/content/?keywords=%23tinytapeout) [@TinyTapeout](https://www.linkedin.com/company/100708654/)
-  - Mastodon [#tinytapeout](https://chaos.social/tags/tinytapeout) [@matthewvenn](https://chaos.social/@matthewvenn)
-  - X (formerly Twitter) [#tinytapeout](https://twitter.com/hashtag/tinytapeout) [@tinytapeout](https://twitter.com/tinytapeout)
-  - Bluesky [@tinytapeout.com](https://bsky.app/profile/tinytapeout.com)
+- `src/dot4.v`: combinational datapath (four signed 8x8 multipliers and an adder tree).
+- `src/project.v`: Tiny Tapeout wrapper (byte loader, result register, byte select).
+- `test/`: cocotb testbench and Python golden model.
+
+## How to test
+
+In simulation (needs Icarus Verilog and Python):
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+pip install -r test/requirements.txt
+cd test
+make -B
+```
+
+The tests check the design against a Python golden model. They cover random vectors, corner cases (-128 x -128 in all lanes = 65536, -128 x 127, zeros), back-to-back operations, the clearing of VALID, and reset in the middle of a load sequence.
+
+On silicon: follow "How to test" in [docs/info.md](docs/info.md). The chip is to be tested after fabrication. Chips are expected around May 2027 (estimate).
+
+## What is and is not claimed
+
+- Claimed: the RTL passes the cocotb tests in RTL simulation, and the design is submitted through the standard Tiny Tapeout SKY130 flow (see the GitHub Actions results).
+- Not claimed: no silicon results, no measured speedup, no energy or power savings, and no area or timing numbers beyond what the Tiny Tapeout GDS flow reports. None of these have been measured. The chip is to be tested after fabrication.
+
+## Credits
+
+See the Credits section of [docs/info.md](docs/info.md).
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE). Copyright (c) 2026 Sumedh K.
