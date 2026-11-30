@@ -26,7 +26,7 @@ Because the Tiny Tapeout interface has only 8 data input pins, the 64 operand bi
 - The result is only meaningful while VALID is high. During the b loads of the next sequence the accumulator, and so `uo_out`, changes.
 - The first byte of a new sequence clears VALID. The counter wraps after 8 bytes.
 - `uio_in[2:1]` selects which result byte appears on `uo_out[7:0]` (0 = bits 7:0, 1 = bits 15:8, 2 = bits 23:16, 3 = bits 31:24, little-endian).
-- `rst_n` low clears the byte counter, VALID and the result register.
+- `rst_n` low clears the byte counter, VALID and the accumulator (result).
 
 Only `uio[7]` is an output (`uio_oe = 8'b1000_0000`). `uio[6:3]` are unused.
 

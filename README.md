@@ -37,8 +37,9 @@ A full worked example (8 bytes in, 4 bytes out) is in [docs/info.md](docs/info.m
 - `src/dot4.v`: multiply-accumulate step (one signed 8x8 multiplier and an 18-bit adder).
 - `src/project.v`: Tiny Tapeout wrapper (byte loader, a-operand registers, accumulator, byte select).
 
-Implementation note: the first version used four parallel multipliers and an adder tree. The Tiny Tapeout GDS flow reported 157% placement utilisation for one 1x1 tile, so the design now computes one lane product per b byte with a single multiplier. The pin interface, load order and result timing are unchanged.
 - `test/`: cocotb testbench and Python golden model.
+
+Implementation note: the first version used four parallel multipliers and an adder tree. The Tiny Tapeout GDS flow reported 157% placement utilisation for one 1x1 tile, so the design now computes one lane product per b byte with a single multiplier. The pin interface, load order and result timing are unchanged.
 
 ## How to test
 
